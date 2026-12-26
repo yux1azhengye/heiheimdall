@@ -12,7 +12,7 @@ function fixture() {
   const bin = join(root, "bin"); mkdirSync(bin);
   const dir = join(root, "an install directory");
   const calls = join(root, "docker-calls");
-  writeFileSync(join(root, "compose.yaml"), "name: heimdall\nservices: {}\n");
+  writeFileSync(join(root, "compose.yaml"), "name: heiheimdall\nservices: {}\n");
   writeFileSync(join(bin, "docker"), '#!/bin/bash\nprintf "%s\\n" "$*" >> "$INSTALLER_CALLS"\n');
   writeFileSync(join(bin, "curl"), '#!/bin/bash\nif [ "${INSTALLER_DOWNLOAD_FAIL:-}" = 1 ]; then exit 22; fi\ncp "$INSTALLER_COMPOSE" "${@: -1}"\n');
   for (const name of ["docker", "curl"]) chmodSync(join(bin, name), 0o755);
@@ -27,11 +27,11 @@ it("persists the selected project, image and port and preserves settings on reru
   execFileSync("bash", [f.script], { env: { ...f.env, HEIMDALL_PORT: "8701",
     HEIMDALL_IMAGE: "ghcr.io/qiantangcredit/heimdall:sha-0a711bbfc607" } });
   const original = readFileSync(join(f.dir, ".env"), "utf8");
-  expect(original).toContain("COMPOSE_PROJECT_NAME=heimdall-agent\n");
+  expect(original).toContain("COMPOSE_PROJECT_NAME=heiheimdall\n");
   expect(original).toContain("HEIMDALL_BIND=127.0.0.1\n");
   expect(original).toContain("HEIMDALL_PORT=8701\n");
   expect(original).toContain("HEIMDALL_IMAGE=ghcr.io/qiantangcredit/heimdall:sha-0a711bbfc607\n");
-  const saved = original.replace("COMPOSE_PROJECT_NAME=heimdall-agent", "COMPOSE_PROJECT_NAME=my-existing-project")
+  const saved = original.replace("COMPOSE_PROJECT_NAME=heiheimdall", "COMPOSE_PROJECT_NAME=my-existing-project")
     + 'ANTHROPIC_API_KEY="fixture: saved setting"\n';
   writeFileSync(join(f.dir, ".env"), saved);
   writeFileSync(join(f.dir, "compose.yaml"), "# operator-owned compose file\n");

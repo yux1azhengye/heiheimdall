@@ -2,7 +2,7 @@
   <img src="console/public/mark.jpg" alt="Heimdall logo" width="80" height="80">
 </p>
 
-<h1 align="center">Heimdall</h1>
+<h1 align="center">Heiheimdall</h1>
 
 <p align="center">
   <strong>English</strong> · <a href="README.zh-CN.md">简体中文</a>
@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/QiantangCredit/heimdall-agent/actions/workflows/ci.yml"><img src="https://img.shields.io/badge/GitHub_Actions-CI-2088FF?style=flat&logo=githubactions&logoColor=white" alt="GitHub Actions CI"></a>
+  <a href="https://github.com/yux1azhengye/heiheimdall/actions/workflows/ci.yml"><img src="https://img.shields.io/badge/GitHub_Actions-CI-2088FF?style=flat&logo=githubactions&logoColor=white" alt="GitHub Actions CI"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-22c55e?style=flat" alt="License: MIT"></a>
   <a href="#quick-start"><img src="https://img.shields.io/badge/Docker-linux%2Famd64-2496ED?style=flat&logo=docker&logoColor=white" alt="Docker: linux/amd64"></a>
 </p>
@@ -24,10 +24,12 @@
   <a href="#system-architecture">System Architecture</a> ·
   <a href="#quick-start">Quick Start</a> ·
   <a href="https://ekkoo-z.github.io/post/heimdall-tsecbench/">Technical Blog</a> ·
-  <a href="https://github.com/QiantangCredit/heimdall-agent/issues">Feedback</a>
+  <a href="https://github.com/yux1azhengye/heiheimdall/issues">Feedback</a>
 </p>
 
-Heimdall brings task scheduling, an AI solver, an observer, and a toolkit together in a self-hosted workspace. Add a target, launch a task from your browser, inspect exploration paths, execution logs, and node evidence, and track result verification. The current CTF solver demonstrates the design; broader authorized lab capabilities will follow in future iterations.
+Heiheimdall brings task scheduling, an AI solver, an observer, and a toolkit together in a self-hosted workspace. Add a target, launch a task from your browser, inspect exploration paths, execution logs, and node evidence, and track result verification. The current CTF solver demonstrates the design; broader authorized lab capabilities will follow in future iterations.
+
+> Heiheimdall is a personal fork of [Heimdall](https://github.com/QiantangCredit/heimdall-agent) under the MIT License. The design notes and upstream results below belong to the Heimdall project.
 
 > Only test systems you own or have written permission to assess. Stay within the authorized scope.
 
@@ -68,7 +70,7 @@ The control plane receives targets and schedules tasks. Pi handles the Regular p
 The backend uses **TypeScript + Node.js**, and the operator desk uses **React + Vite + Ant Design**. The control plane manages task lifecycles, the Agent executes tasks, and the Observer organizes exploration evidence and feedback. Scheduling policies, platform integrations, and runtime resources are maintained separately.
 
 ```text
-heimdall-agent/
+heiheimdall/
 ├── console/src/         # Operator desk
 ├── src/
 │   ├── control/         # Control plane
@@ -104,18 +106,18 @@ The current image has been built and tested end to end on Ubuntu (`linux/amd64`)
 Install the prebuilt Docker image (no source build or Release archive required):
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/QiantangCredit/heimdall-agent/main/deploy/install.sh -o heimdall-install.sh && bash heimdall-install.sh
+curl -fsSL https://raw.githubusercontent.com/yux1azhengye/heiheimdall/main/deploy/install.sh -o heimdall-install.sh && bash heimdall-install.sh
 ```
 
-The installer pulls the public GHCR image, starts Compose, and waits for a healthy desk. It saves the configuration in `./heimdall-agent`, using the `heimdall-agent` Compose project and `heimdall-agent_heimdall-data` volume. Existing Compose files, saved model settings, and credentials are preserved. To choose another port, run `HEIMDALL_PORT=8701 bash heimdall-install.sh`; use `HEIMDALL_INSTALL_DIR` to select the installation directory.
+The installer pulls the public GHCR image, starts Compose, and waits for a healthy desk. It saves the configuration in `./heiheimdall`, using the `heiheimdall` Compose project and `heiheimdall_heimdall-data` volume. Existing Compose files, saved model settings, and credentials are preserved. To choose another port, run `HEIMDALL_PORT=8701 bash heimdall-install.sh`; use `HEIMDALL_INSTALL_DIR` to select the installation directory.
 
 After installation, update and start from that directory with `docker compose up -d --pull always --wait`, or stop with `docker compose stop`. For the previously verified version, set `HEIMDALL_IMAGE=ghcr.io/qiantangcredit/heimdall:sha-0a711bbfc607` when running the installer. The `latest` tag tracks the most recently published image. See [offline deployment](deploy/offline/README.md) for air-gapped hosts.
 
 Build from source:
 
 ```bash
-git clone https://github.com/QiantangCredit/heimdall-agent.git
-cd heimdall-agent
+git clone https://github.com/yux1azhengye/heiheimdall.git
+cd heiheimdall
 docker compose -f compose.yaml -f deploy/compose.build.yaml up -d --build --wait
 ```
 
@@ -127,7 +129,7 @@ Once it starts, open http://127.0.0.1:8700:
 2. Create a project, add an authorized challenge URL or platform code, select a workspace type, and start the task.
 3. Inspect the exploration graph and execution logs in the desk. Expand nodes to review evidence and verification results.
 
-Report bugs and compatibility issues through [Issues](https://github.com/QiantangCredit/heimdall-agent/issues).
+Report bugs and compatibility issues through [Issues](https://github.com/yux1azhengye/heiheimdall/issues).
 
 ## License
 

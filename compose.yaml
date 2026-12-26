@@ -1,4 +1,4 @@
-name: heimdall
+name: heiheimdall
 services:
   heimdall:
     image: ${HEIMDALL_IMAGE:-ghcr.io/qiantangcredit/heimdall:latest}

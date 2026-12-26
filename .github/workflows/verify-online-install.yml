@@ -30,7 +30,7 @@ jobs:
           printf 'DOCKER_CONFIG=%s\nHEIMDALL_INSTALL_DIR=%s\n' "$RUNNER_TEMP/anonymous-docker" "$RUNNER_TEMP/heimdall-install" >> "$GITHUB_ENV"
       - name: Run the documented online installer
         run: |
-          curl -fsSL https://raw.githubusercontent.com/QiantangCredit/heimdall-agent/main/deploy/install.sh -o "$RUNNER_TEMP/heimdall-install.sh"
+          curl -fsSL https://raw.githubusercontent.com/yux1azhengye/heiheimdall/main/deploy/install.sh -o "$RUNNER_TEMP/heimdall-install.sh"
           cmp deploy/install.sh "$RUNNER_TEMP/heimdall-install.sh"
           bash "$RUNNER_TEMP/heimdall-install.sh"
       - name: Verify the desk and its static assets

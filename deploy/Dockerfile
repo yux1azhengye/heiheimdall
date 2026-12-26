@@ -30,7 +30,7 @@ RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-ins
  && rm -rf /var/lib/apt/lists/*
 COPY deploy/vpn/entrypoint.sh /usr/local/bin/heimdall-vpn
 RUN chmod 0755 /usr/local/bin/heimdall-vpn
-LABEL org.opencontainers.image.source="https://github.com/QiantangCredit/heimdall-agent" \
+LABEL org.opencontainers.image.source="https://github.com/yux1azhengye/heiheimdall" \
       org.opencontainers.image.title="Heimdall VPN"
 ENTRYPOINT ["/usr/local/bin/heimdall-vpn"]
 
@@ -88,7 +88,7 @@ RUN rm -f /usr/share/sqlmap/data/txt/wordlist.tx_ \
  && install -m 0755 scripts/runtime/ldaps-wrap /usr/local/bin/ldaps-wrap \
  && chmod 0755 scripts/runtime/*.sh deploy/unified/entrypoint.sh \
  && node scripts/build/check-tools.mjs --write-marker
-LABEL org.opencontainers.image.source="https://github.com/QiantangCredit/heimdall-agent" \
+LABEL org.opencontainers.image.source="https://github.com/yux1azhengye/heiheimdall" \
       org.opencontainers.image.revision="${VCS_REF}" \
       org.opencontainers.image.title="Heimdall full tools runtime" \
       org.heimdall.tools.profile="full"

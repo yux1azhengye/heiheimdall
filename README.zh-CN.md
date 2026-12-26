@@ -2,7 +2,7 @@
   <img src="console/public/mark.jpg" alt="Heimdall 标志" width="80" height="80">
 </p>
 
-<h1 align="center">Heimdall</h1>
+<h1 align="center">Heiheimdall</h1>
 
 <p align="center">
   <a href="README.md">English</a> · <strong>简体中文</strong>
@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/QiantangCredit/heimdall-agent/actions/workflows/ci.yml"><img src="https://img.shields.io/badge/GitHub_Actions-CI-2088FF?style=flat&logo=githubactions&logoColor=white" alt="GitHub Actions CI"></a>
+  <a href="https://github.com/yux1azhengye/heiheimdall/actions/workflows/ci.yml"><img src="https://img.shields.io/badge/GitHub_Actions-CI-2088FF?style=flat&logo=githubactions&logoColor=white" alt="GitHub Actions CI"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-22c55e?style=flat" alt="License: MIT"></a>
   <a href="#快速开始"><img src="https://img.shields.io/badge/Docker-linux%2Famd64-2496ED?style=flat&logo=docker&logoColor=white" alt="Docker: linux/amd64"></a>
 </p>
@@ -24,10 +24,12 @@
   <a href="#系统架构">系统架构</a> ·
   <a href="#快速开始">快速开始</a> ·
   <a href="https://ekkoo-z.github.io/post/heimdall-tsecbench/">技术博客</a> ·
-  <a href="https://github.com/QiantangCredit/heimdall-agent/issues">反馈问题</a>
+  <a href="https://github.com/yux1azhengye/heiheimdall/issues">反馈问题</a>
 </p>
 
-Heimdall 将任务调度、AI 求解器、观察者与工具环境集成到一个可自托管的工作台。添加目标后，可以在浏览器中启动任务，查看探索路径、执行日志与节点证据，并跟踪结果验收。目前以 CTF 解题模块展示设计理念，后续将逐步扩展更多授权实验与评估能力。
+Heiheimdall 将任务调度、AI 求解器、观察者与工具环境集成到一个可自托管的工作台。添加目标后，可以在浏览器中启动任务，查看探索路径、执行日志与节点证据，并跟踪结果验收。目前以 CTF 解题模块展示设计理念，后续将逐步扩展更多授权实验与评估能力。
+
+> Heiheimdall 是 [Heimdall](https://github.com/QiantangCredit/heimdall-agent) 的个人分支（MIT 协议）。下文的设计说明与上游成绩均来自 Heimdall 项目。
 
 > 仅对自有或已获书面授权的系统开展安全测试，禁止超出授权范围。
 
@@ -68,7 +70,7 @@ https://github.com/user-attachments/assets/ebda3159-ef16-41ec-afa5-3a0b82db605c
 后端采用 **TypeScript + Node.js**，操作台采用 **React + Vite + Ant Design**。控制面负责任务生命周期，Agent 负责执行，Observer 负责整理探索证据与反馈；调度策略、平台接入和运行资源分别维护。
 
 ```text
-heimdall-agent/
+heiheimdall/
 ├── console/src/         # 操作台
 ├── src/
 │   ├── control/         # 控制面
@@ -104,18 +106,18 @@ heimdall-agent/
 推荐直接安装预构建 Docker 镜像：
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/QiantangCredit/heimdall-agent/main/deploy/install.sh -o heimdall-install.sh && bash heimdall-install.sh
+curl -fsSL https://raw.githubusercontent.com/yux1azhengye/heiheimdall/main/deploy/install.sh -o heimdall-install.sh && bash heimdall-install.sh
 ```
 
-安装器从 GHCR 拉取公开镜像、启动 Compose 并等待健康检查通过，无需下载 Release 分卷或本机编译。配置保存在 `./heimdall-agent`，使用 `heimdall-agent` Compose project 和 `heimdall-agent_heimdall-data` 数据卷；已有 Compose 文件、模型设置和密钥会保留。端口被占用时执行 `HEIMDALL_PORT=8701 bash heimdall-install.sh`；安装目录可用 `HEIMDALL_INSTALL_DIR` 指定。
+安装器从 GHCR 拉取公开镜像、启动 Compose 并等待健康检查通过，无需下载 Release 分卷或本机编译。配置保存在 `./heiheimdall`，使用 `heiheimdall` Compose project 和 `heiheimdall_heimdall-data` 数据卷；已有 Compose 文件、模型设置和密钥会保留。端口被占用时执行 `HEIMDALL_PORT=8701 bash heimdall-install.sh`；安装目录可用 `HEIMDALL_INSTALL_DIR` 指定。
 
 安装后进入该目录，执行 `docker compose up -d --pull always --wait` 即可更新并启动，执行 `docker compose stop` 停止。需要固定到本次已验证版本时，安装前设置 `HEIMDALL_IMAGE=ghcr.io/qiantangcredit/heimdall:sha-0a711bbfc607`；`latest` 指向最近发布的镜像。离线主机见 [离线部署说明](deploy/offline/README.md)。
 
 从源码构建：
 
 ```bash
-git clone https://github.com/QiantangCredit/heimdall-agent.git
-cd heimdall-agent
+git clone https://github.com/yux1azhengye/heiheimdall.git
+cd heiheimdall
 docker compose -f compose.yaml -f deploy/compose.build.yaml up -d --build --wait
 ```
 当前架构无登陆模式 建议只绑定在127.0.0.1，切勿开公网部署
@@ -126,7 +128,7 @@ docker compose -f compose.yaml -f deploy/compose.build.yaml up -d --build --wait
 2. 创建项目，添加授权题目 URL 或平台 code，选择工作区类型并启动
 3. 在工作台查看探索图与执行日志，展开节点核对证据和验收结果。
 
-欢迎通过 [Issues](https://github.com/QiantangCredit/heimdall-agent/issues) 改进平台bug 适配等问题
+欢迎通过 [Issues](https://github.com/yux1azhengye/heiheimdall/issues) 改进平台bug 适配等问题
 
 ## 许可证
 

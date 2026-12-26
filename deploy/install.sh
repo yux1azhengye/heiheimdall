@@ -18,15 +18,15 @@ if [[ -n "${HEIMDALL_IMAGE:-}" && ! "$HEIMDALL_IMAGE" =~ ^[a-zA-Z0-9./:_@-]+$ ]]
   exit 1
 fi
 
-mkdir -p -- "${HEIMDALL_INSTALL_DIR:-heimdall-agent}"
-cd -- "${HEIMDALL_INSTALL_DIR:-heimdall-agent}"
+mkdir -p -- "${HEIMDALL_INSTALL_DIR:-heiheimdall}"
+cd -- "${HEIMDALL_INSTALL_DIR:-heiheimdall}"
 umask 077
 compose_tmp="$(mktemp .compose.XXXXXX)"
 env_tmp="$(mktemp .env.XXXXXX)"
 trap 'rm -f -- "$compose_tmp" "$env_tmp"' EXIT
 if [[ ! -e compose.yaml ]]; then
   curl --fail --silent --show-error --location --retry 3 --connect-timeout 20 \
-    https://raw.githubusercontent.com/QiantangCredit/heimdall-agent/main/compose.yaml -o "$compose_tmp"
+    https://raw.githubusercontent.com/yux1azhengye/heiheimdall/main/compose.yaml -o "$compose_tmp"
   mv -- "$compose_tmp" compose.yaml
 fi
 if [[ ! -e .env ]]; then : > .env; fi
@@ -43,7 +43,7 @@ default_env() {
     set_env "$1" "$2"
   fi
 }
-default_env COMPOSE_PROJECT_NAME heimdall-agent
+default_env COMPOSE_PROJECT_NAME heiheimdall
 default_env HEIMDALL_BIND 127.0.0.1
 default_env HEIMDALL_PORT 8700
 default_env HEIMDALL_IMAGE ghcr.io/qiantangcredit/heimdall:latest
@@ -54,5 +54,5 @@ done
 docker compose --env-file .env -f compose.yaml up -d --pull always --wait
 docker compose --env-file .env -f compose.yaml ps
 port="$(awk -F= '$1 == "HEIMDALL_PORT" { print $2; exit }' .env)"
-printf '\nHeimdall: http://127.0.0.1:%s\n安装目录 / Install directory: %s\n' "$port" "$PWD"
+printf '\nHeiheimdall: http://127.0.0.1:%s\n安装目录 / Install directory: %s\n' "$port" "$PWD"
 printf '请在设置页填写模型配置 / Configure your model in Settings.\n'
