@@ -97,6 +97,26 @@ heiheimdall/
 └── docs/
 ```
 
+## 实战模式（engagement）：发现、验证、范围与报告
+
+默认 `profile: ctf`，原有解题行为完全不变。切换到 `profile: engagement`（或 `HEIMDALL_PROFILE=engagement`，或用 `HEIMDALL_FINDINGS=1` 单独开启）后，系统启用 findings 工作流：
+
+- **发现实体**：`<workspace>/findings/F-YYYYMMDD-NNN-xxxx.json`，状态 `candidate → verified / retest_pending / false_positive / duplicate`，按 `category:host:port:endpoint`（数字/uuid/hex 归一为 `:id`）自动合并去重。solver 用 `heimdall-finding add` 记录，observer 可在 `observation_submit.findings` 中提交候选。
+- **独立验证**：复用 `goal.checks` 里注册的命令，按 `finding_<category>` → `finding` 顺序匹配（`finding.verifier.check_id` 可显式指定）；候选数据经 stdin 以 JSON 传入，exit 0 视为 `verified`，最多重试 3 次后标记 exhausted。finding 不能自带命令自验证。
+- **验收**：新增验收类型 `{kind: findings, minVerified, requireSeverity?, requiredCategories?}`；engagement 模式下新任务默认用它（`goal.min_verified` 控制条数，默认 1），通过后 assurance 为 `locally_verified`。
+- **授权范围**：项目可在控制台「发现与报告」或 `heimdall-scope` 配置 `scope.json`（`in_scope / out_of_scope / oast / mode: warn|block`，支持 `*.example.com`、CIDR、host:port、URL 路径）。`block` 模式下 bash/curl hook 与 finding 验证器会拒绝范围外目标（exit 75）；`warn` 仅记录到 `.heimdall/evidence/scope_violations.jsonl`。
+- **跨任务复用**：engagement 台账（SQLite `engagements / assets / findings_index`）记录已验证发现与资产，新任务启动时生成 `engagement-context.md`（≤4KB）注入 solver 提示词。
+- **确定性报告**：`heimdall-report build|export` 或控制台一键生成 Markdown/JSON 报告与脱敏证据包（`report/` 目录，可选 `tar.gz`）；不调用 LLM，自动脱敏 Authorization/Cookie/密码/token/flag。
+
+```bash
+heimdall-finding add --title "SQLi in /user" --category sqli --severity high \
+  --target http://target:8080/user?id=1 --evidence turn:12 \
+  --repro-command "curl 'http://target:8080/user?id=1'" --repro-expected "sql error" --observed "syntax error"
+heimdall-finding list --workspace /workspace
+heimdall-scope check http://target:8080/login --workspace /workspace
+heimdall-report export --workspace /workspace --lang zh --format tar.gz
+```
+
 ## 快速开始
 
 环境： **Docker Engine / Docker Desktop** 和 **Docker Compose ≥ 2.24.4**，建议至少 **4 CPU、8 GB 内存**；拉取部署预留 **25 GB** 磁盘，源码构建预留 **50 GB** 

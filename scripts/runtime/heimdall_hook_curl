@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # PATH shadow for `curl`: stdout is the real binary; map hint goes to stderr.
 set -u
+HERE="$(CDPATH= cd -- "$(dirname -- "$(readlink -f -- "$0")")" && pwd)"
 _real="${HEIMDALL_REAL_CURL:-/usr/bin/curl}"
 if [[ ! -x "${_real}" ]]; then
   _real="$(command -v -p curl 2>/dev/null || true)"
@@ -10,6 +11,13 @@ if [[ -z "${_real}" || ! -x "${_real}" ]]; then
   exit 127
 fi
 _args=("$@")
+# Scope gate (only blocks when scope.json mode=block and target is out of scope).
+if [[ -f "${HERE}/../../dist/observer/hook-cli.js" && -x "${HERE}/../../bin/heimdall-run" ]]; then
+  "${HERE}/../../bin/heimdall-run" dist/observer/hook-cli.js scope "$@" || {
+    _sc_rc=$?
+    [[ "${_sc_rc}" == "75" ]] && exit 75
+  }
+fi
 if [[ "${HEIMDALL_HTTP_MITM:-}" == "1" && -n "${HEIMDALL_MITM_CA:-}" && -f "${HEIMDALL_MITM_CA}" ]]; then
   _has_ca=0
   for a in "${_args[@]+"${_args[@]}"}"; do

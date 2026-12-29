@@ -53,7 +53,10 @@ import { prepareWorkspace, runLocal, imageFor, stopRunningJob, type RunSpec } fr
 import { ensureVpnHostGateway, runDocker, dockerJobName } from "./docker-runner.js";
 import { labAddrsLive, loopBudgetLeft, loopDirectEnqueueOk, shouldStartLab } from "./lab-start.js";
 import { canSkipStart, closeVerified, isOccupying } from "./close.js";
-import { copyIfExists, rmTree } from "../shared/fsutil.js";
+import { copyIfExists, rmTree, atomicWrite } from "../shared/fsutil.js";
+import { readLedger } from "../shared/project-ledger.js";
+import { parseScope } from "../shared/scope.js";
+import { buildEngagementContext, syncWorkspaceFindings, verifyWorkspaceFindings } from "./finding-verifier.js";
 import {
   latestFinishedLoopJob,
   loopHandoffUsable,
@@ -110,6 +113,8 @@ export class Daemon {
   private platformBlockUntil = 0;
   private capacityBackoffSec: number;
   private loggedInventory = false;
+  private lastFindingsSync = 0;
+  private findingsBusy = false;
   loopCohort: Set<string> | null = null;
   cfg: Config;
   private readonly capacityCfg: Config;
@@ -154,6 +159,51 @@ export class Daemon {
     clone.cfg = overlayConfig(this.cfg, { ...projectConfig, ...overrides });
     if ("project_id" in overrides) clone.projectId = String(overrides.project_id || "") || null;
     return clone;
+  }
+
+  private seedEngagement(workspace: string, code: string, projectId: string | null): void {
+    const pid = String(projectId || "");
+    if (!pid) return;
+    try {
+      const project = readLedger(this.cfg).projects.find(p => String(p.id || "") === pid) as Record<string, unknown> | undefined;
+      const scope = parseScope(project?.scope);
+      if (scope.in_scope.length || scope.out_of_scope.length || scope.oast.length) {
+        atomicWrite(join(workspace, "scope.json"), JSON.stringify(scope, null, 2) + "\n");
+      }
+      if (this.cfg.findings_enabled) buildEngagementContext(this.db, workspace, { engagementId: pid, taskId: code });
+    } catch (e) {
+      console.warn(`engagement seed ${code}: ${e}`);
+    }
+  }
+
+  /** Periodically verify candidate findings and mirror them into the engagement index. */
+  private async findingsTick(): Promise<void> {
+    if (!this.cfg.findings_enabled || this.findingsBusy) return;
+    const now = Date.now();
+    if (now - this.lastFindingsSync < 15_000) return;
+    this.lastFindingsSync = now;
+    this.findingsBusy = true;
+    try {
+      const seen = new Set<string>();
+      for (const job of this.db.listActiveJobs()) {
+        const ws = String(job.workspace_path || "");
+        if (!ws || seen.has(ws) || !existsSync(ws)) continue;
+        seen.add(ws);
+        const engagementId = String(job.project_id || "");
+        const taskId = String(job.unique_code || "");
+        try {
+          if (this.cfg.goal.checks && Object.keys(this.cfg.goal.checks).length) {
+            await verifyWorkspaceFindings(ws, this.cfg.goal.checks, {});
+          }
+          syncWorkspaceFindings(this.db, ws, { engagementId, taskId });
+          if (engagementId) buildEngagementContext(this.db, ws, { engagementId, taskId });
+        } catch (e) {
+          console.warn(`findings tick ${taskId}: ${e}`);
+        }
+      }
+    } finally {
+      this.findingsBusy = false;
+    }
   }
 
   private persistent(code: string): boolean {
@@ -922,6 +972,8 @@ export class Daemon {
       loopCtx = await this.prepareLoopContext(workspace, jobDir, code, { currentJobId: jobId, challengeType: ctype });
     }
     if (this.projectUnavailable(opts)) return { code, status: "cancelled", terminal_reason: "project_deleted", completed: false };
+    const engagementId = opts.projectId || this.projectId || null;
+    this.seedEngagement(workspace, code, engagementId);
     const flagProg = flagProgressForAttempt(workspace, ch);
     writeInput(workspace, ch, {
       job_id: jobId,
@@ -935,6 +987,7 @@ export class Daemon {
       direct,
       container_addr: addrs,
       project_id: opts.projectId || null,
+      engagement_id: engagementId,
       loop_n: kind === "loop" ? loopN : undefined,
       session_reusable: Boolean(attemptMeta.session_reusable),
       instance_rotated: Boolean(attemptMeta.instance_rotated),
@@ -945,8 +998,11 @@ export class Daemon {
       is_completed: flagProg.is_completed,
       parent_job_id: loopCtx.parent_job_id || null,
     });
+    const defaultAcceptance = this.cfg.profile === "engagement" && !priorGoal
+      ? { kind: "findings" as const, minVerified: this.cfg.goal.minVerified }
+      : (direct ? { kind: "local_flags" as const, requiredCount: Number(ch.flag_count || 1) } : { kind: "platform_flags" as const });
     const acceptance = parseAcceptance(opts.acceptance || this.cfg.goal.acceptanceByCode[code] || priorGoal?.spec.acceptance ||
-      (direct ? { kind: "local_flags", requiredCount: Number(ch.flag_count || 1) } : { kind: "platform_flags" }));
+      defaultAcceptance);
     const revised = Boolean(priorGoal && (JSON.stringify(priorGoal.spec.acceptance) !== JSON.stringify(acceptance) || ["cancelled", "succeeded", "paused_budget"].includes(priorGoal.state)));
     const createdAt = !priorGoal || revised ? Date.now() : priorGoal.spec.createdAt;
     const goalSpec: GoalSpec = {
@@ -954,7 +1010,8 @@ export class Daemon {
       instanceEpoch: !priorGoal || attemptMeta.instance_rotated ? randomUUID() : priorGoal.spec.instanceEpoch,
       code, acceptance, persistence: this.cfg.goal.persistence, createdAt,
       deadlineAt: priorGoal && !revised ? priorGoal.spec.deadlineAt : this.cfg.goal.maxDurationSec > 0 ? createdAt + this.cfg.goal.maxDurationSec * 1000 : null,
-      objective: acceptance.kind === "checks" ? "Complete the authorized task and pass every registered acceptance check"
+      objective: acceptance.kind === "findings" ? `Record and verify at least ${acceptance.minVerified} finding(s) with registered checks`
+        : acceptance.kind === "checks" ? "Complete the authorized task and pass every registered acceptance check"
         : acceptance.kind === "local_flags" ? `Collect ${acceptance.requiredCount} unique ${acceptance.validatorId ? "validator-accepted flags" : "locally recorded flag candidates (collection only; no platform correctness claim)"}`
           : acceptance.requiredCount ? `Submit ${acceptance.requiredCount} unique flags accepted by the authorized platform` : "Complete the current authorized platform challenge, including every required flag",
     };
@@ -1210,6 +1267,7 @@ export class Daemon {
       console.log(`loop start ${code} backend=${this.cfg.loop_backend} url=${loopUrl} model=${loopModel}`);
       void this.runJob(code, "loop").catch(error => console.warn(`job ${code}: ${error}`)).finally(() => this.loopFlight.delete(code));
     }
+    void this.findingsTick();
   }
 
   async run(): Promise<void> {

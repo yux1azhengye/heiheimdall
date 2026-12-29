@@ -97,6 +97,26 @@ heiheimdall/
 └── docs/
 ```
 
+## Engagement profile: findings, verification, scope and reports
+
+The default is `profile: ctf` and legacy challenge behavior is unchanged. Switch to `profile: engagement` (or `HEIMDALL_PROFILE=engagement`, or `HEIMDALL_FINDINGS=1` to enable findings alone) to turn on the findings workflow:
+
+- **Findings**: `<workspace>/findings/F-YYYYMMDD-NNN-xxxx.json` with states `candidate → verified / retest_pending / false_positive / duplicate`, auto-merged by `category:host:port:endpoint` (numeric/uuid/hex segments normalize to `:id`). The solver records them with `heimdall-finding add`; the observer may submit candidates via `observation_submit.findings`.
+- **Independent verification**: reuses commands registered in `goal.checks`, resolved as `finding_<category>` then `finding` (or explicit `finding.verifier.check_id`). Candidate JSON is passed on stdin; exit 0 means `verified`; after 3 failed attempts the finding is exhausted. A finding cannot bring its own command.
+- **Acceptance**: new `{kind: findings, minVerified, requireSeverity?, requiredCategories?}` type; engagement jobs default to it (`goal.min_verified`, default 1) with assurance `locally_verified`.
+- **Scope**: configure `scope.json` per project (`in_scope / out_of_scope / oast / mode: warn|block`; supports `*.example.com`, CIDR, host:port, URL paths) from the console Findings page or `heimdall-scope`. In `block` mode the bash/curl hooks and the finding verifier refuse out-of-scope targets (exit 75); `warn` only logs to `.heimdall/evidence/scope_violations.jsonl`.
+- **Cross-task reuse**: the engagement ledger (SQLite `engagements / assets / findings_index`) stores verified findings and assets; new tasks receive a bounded `engagement-context.md` (<=4KB) in the solver prompt.
+- **Deterministic reports**: `heimdall-report build|export` or one click in the console produces a Markdown/JSON report and a redacted evidence bundle (`report/`, optional `tar.gz`) with no LLM calls; Authorization/Cookie/password/token/flag values are redacted.
+
+```bash
+heimdall-finding add --title "SQLi in /user" --category sqli --severity high \
+  --target http://target:8080/user?id=1 --evidence turn:12 \
+  --repro-command "curl 'http://target:8080/user?id=1'" --repro-expected "sql error" --observed "syntax error"
+heimdall-finding list --workspace /workspace
+heimdall-scope check http://target:8080/login --workspace /workspace
+heimdall-report export --workspace /workspace --lang en --format tar.gz
+```
+
 ## Quick Start
 
 Requirements: **Docker Engine / Docker Desktop** and **Docker Compose ≥ 2.24.4**. We recommend at least **4 CPUs and 8 GB of RAM**. Allow **25 GB of disk space** when deploying a prebuilt image, or **50 GB** when building from source.

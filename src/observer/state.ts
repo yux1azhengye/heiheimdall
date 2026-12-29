@@ -95,6 +95,9 @@ export function mergeObservation(base: ObservationState, request: ObservationSub
     if (execution && !refs.some(ref => ["excerpt", "receipt"].includes(evidence[ref]?.kind || "")))
       fail(path, "execution_evidence_required", "An attempt needs a real turn or platform receipt, not task text.");
   };
+  for (const [i, item] of (request.findings || []).entries()) {
+    checkRefs(item.evidenceRefs, `/findings/${i}/evidenceRefs`);
+  }
   for (const a of next.assessments) {
     const path = `/assessments/${a.id}`;
     checkRefs(a.evidenceRefs, `${path}/evidenceRefs`);

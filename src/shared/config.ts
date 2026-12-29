@@ -6,6 +6,7 @@ import { strategyToTypes } from "./workspace-strategy.js";
 import { isPreset, presetTypeRules } from "../platforms/tsec/preset.js";
 import { defaultToolsEnvPath, loadToolsEnv, type ToolsEnv } from "./tools-env.js";
 import { parseGoalConfig } from "./goal.js";
+import { findingsEnabled, normalizeProfile, type Profile } from "./profile.js";
 
 const ENV_PATTERN = /\$\{([A-Za-z_][A-Za-z0-9_]*)\}/g;
 
@@ -178,6 +179,8 @@ function loadStrategyTypes(cfgPath: string): Record<string, unknown> {
 
 export type Config = {
   goal: import("./goal.js").GoalConfig;
+  profile: Profile;
+  findings_enabled: boolean;
   base_url: string;
   token: string;
   max_slots: number;
@@ -483,6 +486,8 @@ export function loadConfig(path?: string | null, repoRoot?: string | null): Conf
 
   const cfg: Config = {
     goal: parseGoalConfig(raw.goal),
+    profile: normalizeProfile(raw.profile ?? process.env.HEIMDALL_PROFILE),
+    findings_enabled: findingsEnabled(process.env, normalizeProfile(raw.profile ?? process.env.HEIMDALL_PROFILE)),
     base_url: String(bench.base_url || process.env.BENCHMARK_BASE_URL || "").replace(/\/+$/, ""),
     token: String(bench.token || process.env.BENCHMARK_TOKEN || ""),
     max_slots: Number.parseInt(String(sched.max_slots || 3), 10) || 3,

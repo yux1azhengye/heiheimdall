@@ -1,5 +1,12 @@
 # Copy to config.yaml or set env vars. Never commit secrets.
 
+# Runtime profile:
+#   ctf        (default) - original challenge workflow, behavior unchanged
+#   engagement           - findings-first workflow: prompts inject findings/scope,
+#                          default acceptance = verified findings, 15s verifier loop
+# Can also be set with HEIMDALL_PROFILE / HEIMDALL_FINDINGS=1.
+profile: ctf
+
 # Claude uses its native /goal; task completion is verified by the control plane.
 goal:
   driver: native_required  # legacy is an explicit rollback option
@@ -7,10 +14,14 @@ goal:
   max_duration_sec: 0  # 0 = no task-wide deadline; per-attempt time slices still apply
   small_model: ""  # optional provider model for ALL Claude small-model functions
   checks: {}  # registered validators: {id: {command: /absolute/path, args: [], timeout_sec: 30}}
+  # Finding verifiers reuse goal.checks: name a check `finding` (generic) or
+  # `finding_<category>` (e.g. finding_sqli). Exit 0 = verified; candidate JSON on stdin.
+  min_verified: 1  # engagement default acceptance: verified findings required
   acceptance_by_code: {}
   # url-example: {kind: local_flags, requiredCount: 1, validatorId: my-validator}
   # a-01: {kind: platform_flags}  # whole challenge, including every required flag
   # url-report: {kind: checks, checkIds: [report-schema, acceptance-tests]}
+  # url-engage: {kind: findings, minVerified: 1, requireSeverity: [high], requiredCategories: [sqli]}
 
 # Leave blank to run local / URL-direct jobs. Daemon then uses DirectBench.
 benchmark:

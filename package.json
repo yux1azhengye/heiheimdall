@@ -12,7 +12,10 @@
     "heimdall-llm-tap": "./bin/heimdall-llm-tap",
     "heimdall-http-tap": "./bin/heimdall-http-tap",
     "heimdall-demux": "./bin/heimdall-demux",
-    "heimdall-goal": "./bin/heimdall-goal"
+    "heimdall-goal": "./bin/heimdall-goal",
+    "heimdall-finding": "./bin/heimdall-finding",
+    "heimdall-report": "./bin/heimdall-report",
+    "heimdall-scope": "./bin/heimdall-scope"
   },
   "scripts": {
     "build": "npm run build:server && npm run build:console",

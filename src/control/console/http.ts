@@ -12,6 +12,7 @@ import * as settings from "./settings.js";
 import * as platform from "./platform.js";
 import * as llmIo from "./llm-io.js";
 import * as workspace from "./workspace.js";
+import * as engagement from "./engagement.js";
 import { Desk } from "./desk.js";
 import { resumeVpn, shutdownVpn } from "./vpn.js";
 
@@ -304,6 +305,31 @@ async function handleGet(
       sendJson(res, 200, { items: workspace.listTasks(desk.cfg, String(proj.id)) }, head);
       return;
     }
+    if (parts.length === 2 && parts[1] === "findings") {
+      const items = engagement.projectFindings(desk.cfg, desk.db, String(proj.id));
+      sendJson(res, 200, { ok: true, items, summary: engagement.projectFindingsSummary(desk.cfg, desk.db, String(proj.id)) }, head);
+      return;
+    }
+    if (parts.length === 3 && parts[1] === "findings") {
+      const rec = engagement.projectFinding(desk.cfg, desk.db, String(proj.id), decodeURIComponent(parts[2]!));
+      sendJson(res, rec ? 200 : 404, rec ? { ok: true, finding: rec } : { ok: false, error: "finding not found" }, head);
+      return;
+    }
+    if (parts.length === 2 && parts[1] === "assets") {
+      sendJson(res, 200, { ok: true, items: engagement.projectAssets(desk.db, String(proj.id)) }, head);
+      return;
+    }
+    if (parts.length === 2 && parts[1] === "scope") {
+      const rec = engagement.getProjectScope(desk.cfg, String(proj.id));
+      sendJson(res, 200, { ok: true, ...rec }, head);
+      return;
+    }
+    if (parts.length === 2 && parts[1] === "report") {
+      const lang = qs(url, "lang") === "en" ? "en" : "zh";
+      const rec = engagement.buildProjectReport(desk.cfg, desk.db, String(proj.id), { lang });
+      sendJson(res, rec.ok ? 200 : 404, rec, head);
+      return;
+    }
     if (parts.length === 2 && ["run", "stop", "import"].includes(parts[1]!)) {
       sendJson(res, 405, { ok: false, error: "use POST" }, head);
       return;
@@ -502,6 +528,36 @@ async function handlePost(
         if (e instanceof LedgerError) throw e;
         sendJson(res, 400, { ok: false, error: String(e instanceof Error ? e.message : e) });
       }
+      return;
+    }
+    if (parts.length === 2 && parts[1] === "scope") {
+      const rec = engagement.saveProjectScope(desk.cfg, desk.db, parts[0]!, body);
+      sendJson(res, rec.ok ? 200 : 400, rec);
+      return;
+    }
+    if (parts.length === 3 && parts[1] === "report" && parts[2] === "build") {
+      const format = body.format === "tar.gz" ? "tar.gz" : "dir";
+      const lang = body.lang === "en" ? "en" : "zh";
+      const rec = engagement.exportProjectReport(desk.cfg, desk.db, parts[0]!, { format, lang });
+      sendJson(res, rec.ok ? 200 : 400, rec);
+      return;
+    }
+    if (parts.length === 3 && parts[1] === "findings" && parts[2] === "verify") {
+      const rec = await engagement.verifyProjectFindings(desk.cfg, desk.db, parts[0]!);
+      sendJson(res, 200, rec);
+      return;
+    }
+    if (parts.length === 4 && parts[1] === "findings" && parts[3] === "review") {
+      const action = String(body.action || "");
+      if (!["verify", "false_positive", "duplicate", "retest"].includes(action)) {
+        sendJson(res, 400, { ok: false, error: "action must be verify|false_positive|duplicate|retest" });
+        return;
+      }
+      const rec = engagement.reviewProjectFinding(desk.cfg, desk.db, parts[0]!, decodeURIComponent(parts[2]!), action as "verify" | "false_positive" | "duplicate" | "retest", {
+        note: body.note == null ? undefined : String(body.note),
+        duplicate_of: body.duplicate_of == null ? undefined : String(body.duplicate_of),
+      });
+      sendJson(res, rec.ok ? 200 : 404, rec);
       return;
     }
     sendJson(res, 404, { ok: false, error: "not found" });

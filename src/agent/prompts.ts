@@ -6,6 +6,9 @@ import { flagProgressForAttempt } from "../shared/handoff.js";
 import { readText } from "../shared/paths.js";
 import { composeInjectBlob } from "../shared/inject.js";
 import { composeBriefBlob, detectJob, formatObligation } from "./observe.js";
+import { listFindings, renderFindingsPrompt } from "../shared/findings.js";
+import { findingsEnabled } from "../shared/profile.js";
+import { loadScope, scopeSummary } from "../shared/scope.js";
 
 const SECTION_RE = /\{\{#([A-Za-z0-9_]+)\}\}(.*?)\{\{\/\1\}\}/gs;
 const VAR_RE = /\{\{([A-Za-z0-9_]+)\}\}/g;
@@ -148,6 +151,9 @@ export function loopFollowupPrompt(iteration: number, workspace?: string | null)
     no_workspace: "",
     prior_brief: "",
     flags_json: "",
+    findings: "",
+    engagement: "",
+    scope: "",
   };
   if (workspace) {
     if (detectJob(workspace)) {
@@ -162,10 +168,32 @@ export function loopFollowupPrompt(iteration: number, workspace?: string | null)
     if (brief) ctx.prior_brief = brief;
     const flags = readText(join(workspace, "flags.json"), 2000);
     if (flags && flags.trim() !== "[]" && flags.trim() !== "") ctx.flags_json = flags;
+    applyFindingsContext(workspace, ctx);
   } else {
     ctx.no_workspace = "1";
   }
   return renderTemplate(loadLoopFollowupTemplate(), ctx);
+}
+
+/** Injects findings / engagement seed / scope blocks only when relevant (ctf stays unchanged). */
+function applyFindingsContext(workspace: string, ctx: Record<string, string>): void {
+  const hasFindings = findingsEnabled() || safeHasFindings(workspace);
+  if (hasFindings) {
+    const block = renderFindingsPrompt(workspace);
+    if (block.trim()) ctx.findings = block;
+  }
+  const engagement = readText(join(workspace, "engagement-context.md"), 4000).trim();
+  if (engagement) ctx.engagement = engagement;
+  const scopeText = scopeSummary(loadScope(workspace));
+  if (scopeText.trim()) ctx.scope = scopeText;
+}
+
+function safeHasFindings(workspace: string): boolean {
+  try {
+    return listFindings(workspace).length > 0;
+  } catch {
+    return false;
+  }
 }
 
 export function buildUserPrompt(opts: {
@@ -231,6 +259,9 @@ export function buildUserPrompt(opts: {
     closing_multi: "",
     closing_one: "",
     closing_unknown: "",
+    findings: "",
+    engagement: "",
+    scope: "",
     flag_count: String(flagsProg.flag_count || 0),
     scored: String(flagsProg.correct_flag_count || 0),
     remaining: String(flagsProg.flags_remaining || 0),
@@ -264,11 +295,17 @@ export function buildUserPrompt(opts: {
   if (flagsProg.known && flagsProg.flag_count > 1) ctx.closing_multi = "1";
   else if (flagsProg.known) ctx.closing_one = "1";
   else ctx.closing_unknown = "1";
+  applyFindingsContext(workspace, ctx);
   return renderTemplate(loadUserPromptTemplate(), ctx);
 }
 
 export function ensureWorkspaceSeed(workspace: string): void {
   mkdirSync(join(workspace, "artifacts"), { recursive: true });
+  try {
+    mkdirSync(join(workspace, "findings"), { recursive: true });
+  } catch {
+    /* ignore */
+  }
   const defaults: [string, string][] = [
     ["progress.md", "# Challenge\n\n## Status\n- phase: start\n\n## Notes\n\n"],
     ["findings.json", '{ "leads": [] }\n'],

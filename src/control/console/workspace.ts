@@ -245,6 +245,27 @@ export function setProjectStrategy(
   return found;
 }
 
+export function setProjectScope(
+  cfg: Config,
+  projectId: string,
+  scope: unknown,
+): Record<string, unknown> | null {
+  const pid = (projectId || "").trim();
+  if (!pid) return null;
+  const data = readLedger(cfg);
+  let found: Record<string, unknown> | null = null;
+  for (const p of data.projects) {
+    if (p.id !== pid) continue;
+    p.scope = scope;
+    p.updated_at = nowSec();
+    found = projectView(p);
+    break;
+  }
+  if (!found) return null;
+  writeLedger(cfg, data);
+  return found;
+}
+
 export function listTasks(cfg: Config, projectId: string): Record<string, unknown>[] {
   const rows = readLedger(cfg).tasks.filter((t) => t.project_id === projectId).map(taskView);
   rows.sort((a, b) => Number(b.updated_at || 0) - Number(a.updated_at || 0));

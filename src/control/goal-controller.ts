@@ -7,8 +7,9 @@ import type { Bench, Challenge } from "../platforms/types.js";
 import { loadFlags, scoredCorrect } from "../shared/completion.js";
 import { looksLikeFlag } from "../shared/flag-scraper.js";
 import { recordAcceptedSubmit } from "../observer/recap-state.js";
-import { atomicJson, goalDir, pendingVerdict, readJsonObject,
+import { atomicJson, evaluateFindingsAcceptance, goalDir, pendingVerdict, readJsonObject,
   type GoalCheck, type GoalConfig, type GoalRecord, type GoalSnapshot } from "../shared/goal.js";
+import { listFindings } from "../shared/findings.js";
 
 /** Only this controller writes authoritative acceptance to the database. Public
  * status.json and flags.json are projections/candidates, never completion proof. */
@@ -101,6 +102,15 @@ export class GoalController {
         verdict.state = verdict.count === verdict.requiredCount ? "satisfied" : "unsatisfied";
         verdict.reason = `${verdict.count}/${verdict.requiredCount} registered checks passed`;
       } catch (e) { verdict.state = "unknown"; verdict.reason = String(e); }
+    } else if (acceptance.kind === "findings") {
+      try {
+        const result = evaluateFindingsAcceptance(listFindings(this.record.workspace), acceptance);
+        verdict.count = result.count;
+        verdict.requiredCount = result.requiredCount;
+        verdict.assurance = "locally_verified";
+        verdict.state = result.satisfied ? "satisfied" : "unsatisfied";
+        verdict.reason = `${result.count}/${result.requiredCount} verified findings`;
+      } catch (e) { verdict.state = "unknown"; verdict.reason = String(e); }
     } else if (acceptance.kind === "local_flags") {
       verdict.count = receipts.filter(r => acceptance.validatorId ? r.verified === true : r.recorded === true).length;
       verdict.requiredCount = acceptance.requiredCount;
@@ -152,6 +162,8 @@ export class GoalController {
     } else if (spec.acceptance.kind === "local_flags") {
       const verified = spec.acceptance.validatorId ? await this.check(spec.acceptance.validatorId, flag) : null;
       receipt = { source: "direct", via: "heimdall-submit", recorded: true, correct: null, verified };
+    } else if (spec.acceptance.kind === "findings") {
+      throw new Error("This goal uses findings acceptance, not flag submission");
     } else throw new Error("This goal uses registered checks, not flag submission");
     const stored = this.db.getGoal(this.record.workspace);
     if (this.stopped || !stored || stored.state === "cancelled") throw new Error("Task stopped during submission; reconcile on resume");
@@ -202,7 +214,7 @@ export class GoalController {
       if (!this.stopped) atomicJson(join(dir, "responses", name), response);
     }
     if (this.stopped || this.record.state === "succeeded") return;
-    if (Date.now() - this.lastSweep >= 2000 && this.record.spec.acceptance.kind !== "checks") {
+    if (Date.now() - this.lastSweep >= 2000 && (this.record.spec.acceptance.kind === "platform_flags" || this.record.spec.acceptance.kind === "local_flags")) {
       this.lastSweep = Date.now();
       const known = new Set(this.db.goalReceipts(this.record.spec).map(r => String(r.flag)));
       const candidates = [...new Set(loadFlags(this.record.workspace).map(r => String(r.flag || "").trim()))].filter(f => looksLikeFlag(f) && !known.has(f)).slice(0, 3);

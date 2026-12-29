@@ -18,6 +18,17 @@
 ## 上一轮交接（历史，不是义务）
 {{prior_brief}}
 {{/prior_brief}}
+{{#scope}}
+## 授权范围（scope.json）
+{{scope}}
+{{/scope}}
+{{#engagement}}
+## 本项目已验证结论与资产
+{{engagement}}
+{{/engagement}}
+{{#findings}}
+{{findings}}
+{{/findings}}
 {{#map}}
 ## 观察者覆盖图（当前 CONFIRMED / LOCK / ANGLES）
 {{map}}

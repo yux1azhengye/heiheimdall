@@ -28,17 +28,33 @@ export const LootSchema = object({
   bucket: Type.Union([Type.Literal("users"), Type.Literal("names"), Type.Literal("passwords"), Type.Literal("hosts"), Type.Literal("patterns"), Type.Literal("password_patterns"), Type.Literal("creds"), Type.Literal("org_names"), Type.Literal("products"), Type.Literal("emails")]),
   value: text(), evidenceRefs: refs,
 });
+export const FindingCandidateSchema = object({
+  title: text(160),
+  category: Type.String({ pattern: "^[a-z0-9][a-z0-9_-]{0,31}$" }),
+  severity: Type.Union([Type.Literal("info"), Type.Literal("low"), Type.Literal("medium"), Type.Literal("high"), Type.Literal("critical")]),
+  confidence: Type.Optional(Type.Union([Type.Literal("low"), Type.Literal("medium"), Type.Literal("high")])),
+  asset: object({
+    target: text(300),
+    endpoint: Type.Optional(text(200)),
+    host: Type.Optional(text(120)),
+    port: Type.Optional(Type.Number({ minimum: 1, maximum: 65535 })),
+  }),
+  evidenceRefs: refs,
+  reproduction: object({ command: text(1200), expected: text(600), observed: text(600) }),
+});
 export const SubmitSchema = object({
   baseRevision: Type.Union([Type.String({ format: "uuid" }), Type.Null()]),
   upserts: Type.Array(AssessmentSchema, { maxItems: 30 }),
   retireIds: ids(),
   guidance: Type.Optional(GuidanceSchema),
   loot: Type.Optional(Type.Array(LootSchema, { maxItems: 100 })),
+  findings: Type.Optional(Type.Array(FindingCandidateSchema, { maxItems: 8 })),
 });
 export const ContextSchema = object({ evidenceRefs: Type.Optional(Type.Array(ref, { maxItems: 16, uniqueItems: true })), assessmentIds: Type.Optional(ids(8)) });
 export type Assessment = Static<typeof AssessmentSchema>;
 export type Guidance = Static<typeof GuidanceSchema>;
 export type LootItem = Static<typeof LootSchema>;
+export type FindingCandidate = Static<typeof FindingCandidateSchema>;
 export type ObservationSubmit = Static<typeof SubmitSchema>;
 export type Issue = { path: string; code: string; message: string };
 

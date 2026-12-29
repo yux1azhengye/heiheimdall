@@ -6,6 +6,7 @@ import {
   DesktopOutlined,
   FileSearchOutlined,
   FileTextOutlined,
+  FileProtectOutlined,
   SettingOutlined,
 } from "@ant-design/icons";
 import { useDesk } from "../store";
@@ -18,6 +19,7 @@ const NAV = [
     items: [
       { key: "home", labelKey: "navHome", icon: <HomeOutlined /> },
       { key: "projects", labelKey: "navProjects", icon: <ProjectOutlined /> },
+      { key: "findings", labelKey: "navFindings", icon: <FileProtectOutlined /> },
       { key: "desk", labelKey: "navDesk", icon: <DesktopOutlined /> },
     ],
   },

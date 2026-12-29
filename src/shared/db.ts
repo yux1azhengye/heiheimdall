@@ -86,6 +86,45 @@ CREATE TABLE IF NOT EXISTS loop_queue (
   loop_n INTEGER DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS idx_loop_queue_status ON loop_queue(status);
+CREATE TABLE IF NOT EXISTS engagements (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  scope_json TEXT NOT NULL DEFAULT '{}',
+  settings_json TEXT NOT NULL DEFAULT '{}'
+);
+CREATE TABLE IF NOT EXISTS assets (
+  id TEXT PRIMARY KEY,
+  engagement_id TEXT NOT NULL,
+  target TEXT NOT NULL,
+  host TEXT NOT NULL,
+  port INTEGER,
+  protocol TEXT,
+  service TEXT,
+  fingerprint_json TEXT,
+  source_task TEXT,
+  first_seen INTEGER,
+  last_seen INTEGER,
+  status TEXT DEFAULT 'seen'
+);
+CREATE INDEX IF NOT EXISTS idx_assets_engagement ON assets(engagement_id);
+CREATE TABLE IF NOT EXISTS findings_index (
+  id TEXT PRIMARY KEY,
+  engagement_id TEXT,
+  task_id TEXT,
+  finding_key TEXT,
+  title TEXT,
+  category TEXT,
+  severity TEXT,
+  status TEXT,
+  asset_json TEXT,
+  evidence_refs_json TEXT,
+  verifier_json TEXT,
+  created_at INTEGER,
+  updated_at INTEGER
+);
+CREATE INDEX IF NOT EXISTS idx_findings_engagement ON findings_index(engagement_id);
+CREATE INDEX IF NOT EXISTS idx_findings_task ON findings_index(task_id);
 `;
 
 function rowObj(row: Record<string, unknown> | undefined): Record<string, unknown> | null {
@@ -176,8 +215,100 @@ export class Database {
       DO UPDATE SET receipt_json=excluded.receipt_json`).run(spec.taskId, spec.revision, spec.instanceEpoch, flag, JSON.stringify(receipt));
   }
 
-  private tableCols(table: string): Set<string> {
-    const names = new Set<string>();
+  upsertEngagement(id: string, name: string, opts: { scope?: unknown; settings?: unknown; createdAt?: number } = {}): void {
+    const now = opts.createdAt ?? Date.now();
+    const scope = opts.scope === undefined ? null : JSON.stringify(opts.scope);
+    const settings = opts.settings === undefined ? null : JSON.stringify(opts.settings);
+    this.db.prepare(`INSERT INTO engagements(id,name,created_at,scope_json,settings_json) VALUES(?,?,?,?,?)
+      ON CONFLICT(id) DO UPDATE SET name=excluded.name,
+        scope_json=COALESCE(?, engagements.scope_json),
+        settings_json=COALESCE(?, engagements.settings_json)`)
+      .run(id, name, now, scope ?? "{}", settings ?? "{}", scope, settings);
+  }
+
+  getEngagement(id: string): Record<string, unknown> | null {
+    const row = this.db.prepare("SELECT * FROM engagements WHERE id=?").get(id) as Record<string, unknown> | undefined;
+    return rowObj(row);
+  }
+
+  listEngagements(): Record<string, unknown>[] {
+    return (this.db.prepare("SELECT * FROM engagements ORDER BY created_at DESC").all() as Record<string, unknown>[]).map(rowObj) as Record<string, unknown>[];
+  }
+
+  setEngagementScope(id: string, scope: unknown, name?: string): void {
+    this.upsertEngagement(id, name || id, { scope });
+  }
+
+  upsertAsset(asset: {
+    engagementId: string;
+    target: string;
+    host: string;
+    port?: number | null;
+    protocol?: string | null;
+    service?: string | null;
+    fingerprint?: unknown;
+    sourceTask?: string | null;
+    status?: string;
+    at?: number;
+  }): string {
+    const now = asset.at ?? Date.now();
+    const id = `${asset.engagementId}:${asset.host}:${asset.port ?? ""}:${asset.protocol ?? ""}`;
+    this.db.prepare(`INSERT INTO assets(id,engagement_id,target,host,port,protocol,service,fingerprint_json,source_task,first_seen,last_seen,status)
+      VALUES(?,?,?,?,?,?,?,?,?,?,?,?)
+      ON CONFLICT(id) DO UPDATE SET target=excluded.target, service=COALESCE(excluded.service, assets.service),
+        fingerprint_json=COALESCE(excluded.fingerprint_json, assets.fingerprint_json),
+        source_task=COALESCE(excluded.source_task, assets.source_task),
+        last_seen=excluded.last_seen, status=excluded.status`)
+      .run(id, asset.engagementId, asset.target, asset.host, asset.port ?? null, asset.protocol ?? null, asset.service ?? null,
+        asset.fingerprint === undefined ? null : JSON.stringify(asset.fingerprint), asset.sourceTask ?? null, now, now, asset.status ?? "seen");
+    return id;
+  }
+
+  listAssets(engagementId: string): Record<string, unknown>[] {
+    return (this.db.prepare("SELECT * FROM assets WHERE engagement_id=? ORDER BY last_seen DESC").all(engagementId) as Record<string, unknown>[]).map(rowObj) as Record<string, unknown>[];
+  }
+
+  upsertFindingIndex(entry: {
+    id: string;
+    engagementId?: string | null;
+    taskId?: string | null;
+    findingKey?: string | null;
+    title: string;
+    category: string;
+    severity: string;
+    status: string;
+    asset?: unknown;
+    evidenceRefs?: unknown;
+    verifier?: unknown;
+    createdAt?: number;
+    updatedAt?: number;
+  }): void {
+    const now = entry.updatedAt ?? Date.now();
+    this.db.prepare(`INSERT INTO findings_index(id,engagement_id,task_id,finding_key,title,category,severity,status,asset_json,evidence_refs_json,verifier_json,created_at,updated_at)
+      VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)
+      ON CONFLICT(id) DO UPDATE SET engagement_id=excluded.engagement_id, task_id=excluded.task_id, finding_key=excluded.finding_key,
+        title=excluded.title, category=excluded.category, severity=excluded.severity, status=excluded.status,
+        asset_json=excluded.asset_json, evidence_refs_json=excluded.evidence_refs_json, verifier_json=excluded.verifier_json,
+        updated_at=excluded.updated_at`)
+      .run(entry.id, entry.engagementId ?? "", entry.taskId ?? "", entry.findingKey ?? null, entry.title, entry.category,
+        entry.severity, entry.status, JSON.stringify(entry.asset ?? null), JSON.stringify(entry.evidenceRefs ?? []),
+        JSON.stringify(entry.verifier ?? null), entry.createdAt ?? now, now);
+  }
+
+  listFindingIndex(opts: { engagementId?: string | null; taskId?: string | null } = {}): Record<string, unknown>[] {
+    const where: string[] = [];
+    const args: string[] = [];
+    if (opts.engagementId !== undefined && opts.engagementId !== null) { where.push("engagement_id=?"); args.push(opts.engagementId); }
+    if (opts.taskId !== undefined && opts.taskId !== null) { where.push("task_id=?"); args.push(opts.taskId); }
+    const sql = `SELECT * FROM findings_index${where.length ? ` WHERE ${where.join(" AND ")}` : ""} ORDER BY updated_at DESC`;
+    return (this.db.prepare(sql).all(...args) as Record<string, unknown>[]).map(rowObj) as Record<string, unknown>[];
+  }
+
+  deleteFindingIndex(engagementId: string): void {
+    this.db.prepare("DELETE FROM findings_index WHERE engagement_id=?").run(engagementId);
+  }
+
+  private tableCols(table: string): Set<string> {    const names = new Set<string>();
     try {
       const rows = this.db.prepare(`PRAGMA table_info(${table})`).all() as Array<Record<string, unknown>>;
       for (const row of rows) {
@@ -640,6 +771,8 @@ export class Database {
       flagsN += Number(this.db.prepare("DELETE FROM flags WHERE project_id=?").run(pid).changes);
       loopsN += Number(this.db.prepare("DELETE FROM loop_queue WHERE project_id=?").run(pid).changes);
       this.db.prepare("DELETE FROM task_stops WHERE project_id=?").run(pid);
+      this.db.prepare("DELETE FROM findings_index WHERE engagement_id=?").run(pid);
+      this.db.prepare("DELETE FROM assets WHERE engagement_id=?").run(pid);
       this.db.exec("COMMIT");
       return { jobs: Number(jobsInfo.changes || 0), flags: flagsN, loops: loopsN, goals: goals.length, receipts: receiptsN };
     } catch (error) { this.db.exec("ROLLBACK"); throw error; }

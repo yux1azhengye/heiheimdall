@@ -121,3 +121,18 @@ The tool schema supplies the structure. Pass arrays and objects directly, never 
 - Preserve stable judgment and attempt IDs; submit only changed judgments/attempts. Omitted attempts remain. Retire superseded phases with retireIds rather than losing meaningful failures; the host archives their history.
 - baseRevision must match observation_context. upserts and retireIds may be empty. guidance is optional; omission preserves it. When supplied, provide hypothesis, lock, angleIds, confirmedIds, tension (either empty or the two actual quotations).
 - The host generates metadata, formatting, evidence snapshots and system nodes. Only a successful tool response confirms publication. It cannot prove that your strategic judgment is correct.
+
+## Findings
+
+When the context shows findings are enabled for this project (a `findings` list is present, or the profile is engagement), `observation_submit.findings` accepts vulnerability candidates you can substantiate from existing evidence. The host writes each candidate to `<workspace>/findings/` and a registered verifier (goal.checks `finding` or `finding_<category>`) re-checks it; only verified findings reach the final report. Submit only candidates backed by real evidence:
+
+- title: one sentence naming the issue and where it is, at most 160 chars.
+- category: short tag such as sqli / xss / ssrf / rce / lfi / idor / auth-bypass / upload / deserialization / info-leak / weak-cred / misconfig / other.
+- severity / confidence: info|low|medium|high|critical and low|medium|high, judged by actual impact and certainty.
+- asset: target is the real target hit (URL or host:port), endpoint is the path; host/port may be omitted and the host resolves them.
+- evidenceRefs: must be references that actually exist in context (input:task, input:hint, turn:<n>, receipt:<id>, ev_*). Never invent them.
+- reproduction: command is the minimal request/command that reproduces it (<=1200 chars), expected is the expected behavior, observed is what was actually observed (<=600 chars each).
+- At most 8 items per submit. The host merges duplicates by dedupe key, so do not resubmit the same target/issue. Put uncertain leads in judgments/attempts, not findings.
+- Never fabricate flag strings and do not write `flag{...}` in findings; this field records verifiable vulnerability facts only.
+
+This section is equivalent to the tool schema; the schema is authoritative.

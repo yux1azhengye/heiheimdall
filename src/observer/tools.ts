@@ -13,6 +13,8 @@ import { jobHintText } from "../shared/paths.js";
 import { commitObservationPublication, publishedArtifact } from "../shared/observation-publication.js";
 import { sprayEnabled } from "./spray.js";
 import type { Evidence, NodeDetails } from "../shared/observer-contract.js";
+import { listFindings, recordObserverFindings } from "../shared/findings.js";
+import { checkTarget, loadScope } from "../shared/scope.js";
 
 const pendingPath = (ws: string) => join(trafficDir(ws), "observe_cursor.pending.json");
 const clearPending = (ws: string): void => {
@@ -95,6 +97,7 @@ export class ObservationTurn {
       retired: this.base.retired.map(a => ({ id: a.id, subject: a.subject, conclusion: a.conclusion })),
       evidence: (options.evidenceRefs || []).map(ref => this.input.evidence[ref] || { ref, unavailable: "unknown_evidence" }),
       receipts: this.input.receipts.map(r => ({ ref: `receipt:${r.id}`, flagIndex: r.flagIndex, acceptedAt: r.acceptedAt })),
+      findings: listFindings(this.ws).slice(0, 20).map(f => ({ id: f.id, title: f.title, status: f.status, severity: f.severity, target: f.asset.target })),
       ...(this.input.dictionaryEnabled ? { loot: this.base.loot } : {}) };
   }
 
@@ -125,6 +128,13 @@ export class ObservationTurn {
         return this.published = { ok: true, revision: current.revision!, unchanged: true };
       }
       if (current.revision !== this.base.revision) throw new ObservationValidationError([{ path: "/baseRevision", code: "stale_revision", message: "Another publication superseded this window." }]);
+      if (request.findings?.length) {
+        const scope = loadScope(this.ws);
+        if (scope && scope.mode === "block") {
+          const bad = request.findings.findIndex(f => !checkTarget(scope, f.asset.target).allowed);
+          if (bad >= 0) throw new ObservationValidationError([{ path: `/findings/${bad}/asset/target`, code: "out_of_scope", message: `Target is outside the authorized scope: ${request.findings[bad]!.asset.target}` }]);
+        }
+      }
       const next = mergeObservation(this.base, request, this.input.evidence, this.input.dictionaryEnabled);
       const warnings = compileObservation(next, this.input).warnings;
       next.revision = randomUUID(); next.cursor = this.cursor;
@@ -134,6 +144,10 @@ export class ObservationTurn {
       artifacts["observation.json"] = JSON.stringify(next, (_key, value) => typeof value === "string" ? redactEvidence(value) : value, 2) + "\n";
       if (!this.owns()) throw new Error("observer lease lost before commit");
       commitObservationPublication(this.ws, next.revision, artifacts);
+      if (request.findings?.length) {
+        const recorded = recordObserverFindings(this.ws, request.findings);
+        for (const err of recorded.errors) warnings.push(`finding not recorded: ${err}`);
+      }
       this.acceptedHash = hash;
       this.published = { ok: true, revision: next.revision, unchanged: request.upserts.length === 0 && request.retireIds.length === 0 && !request.guidance && !request.loot?.length, warnings };
       // Publication is durable even if updating this cache fails. Next tick recovers from observation.json.

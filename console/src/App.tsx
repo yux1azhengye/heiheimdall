@@ -13,6 +13,7 @@ import { SessionsPage } from "./pages/Sessions";
 import { PromptsPage } from "./pages/Prompts";
 import { PromptDetailPage } from "./pages/PromptDetail";
 import { SettingsPage } from "./pages/Settings";
+import { FindingsPage } from "./pages/Findings";
 
 function Poller() {
   const loc = useLocation();
@@ -49,6 +50,7 @@ function Themed() {
           <Route path="/" element={<Navigate to="/home" replace />} />
           <Route path="/home" element={<HomePage />} />
           <Route path="/projects" element={<ProjectsPage />} />
+          <Route path="/findings" element={<FindingsPage />} />
           <Route path="/desk" element={<DeskPage />} />
           <Route path="/sessions" element={<SessionsPage />} />
           <Route path="/sessions/:code" element={<SessionsPage />} />

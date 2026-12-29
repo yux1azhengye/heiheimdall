@@ -18,6 +18,17 @@ Rows with no via are pending; the runtime submits them. correct:false rows were 
 ## Prior handoff (history, not a duty)
 {{prior_brief}}
 {{/prior_brief}}
+{{#scope}}
+## Authorized scope (scope.json)
+{{scope}}
+{{/scope}}
+{{#engagement}}
+## Verified findings and assets from this engagement
+{{engagement}}
+{{/engagement}}
+{{#findings}}
+{{findings}}
+{{/findings}}
 {{#map}}
 ## Observer coverage map (current CONFIRMED / LOCK / ANGLES)
 {{map}}

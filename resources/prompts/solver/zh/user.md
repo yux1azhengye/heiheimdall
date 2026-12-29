@@ -44,6 +44,18 @@
 {{#map_notice}}
 后续 `system` 轮次会替换 `<heimdall-map>`；读法见系统提示。
 {{/map_notice}}
+{{#scope}}
+## 授权范围（scope.json）
+{{scope}}
+超出范围的目标不要主动攻击；block 模式下会被拦截。
+{{/scope}}
+{{#engagement}}
+## 本项目已验证结论与资产（跨任务复用）
+{{engagement}}
+{{/engagement}}
+{{#findings}}
+{{findings}}
+{{/findings}}
 {{#handoff}}
 ## 交接（控制面）
 {{handoff}}

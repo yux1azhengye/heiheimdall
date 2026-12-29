@@ -45,6 +45,18 @@ The current `<heimdall-map>` wins over the brief and any older ANGLES you alread
 {{#map_notice}}
 Later `system` turns replace `<heimdall-map>`; see the system prompt for how to read it.
 {{/map_notice}}
+{{#scope}}
+## Authorized scope (scope.json)
+{{scope}}
+Do not attack targets outside scope; block mode refuses them.
+{{/scope}}
+{{#engagement}}
+## Verified findings and assets from this engagement (cross-task reuse)
+{{engagement}}
+{{/engagement}}
+{{#findings}}
+{{findings}}
+{{/findings}}
 {{#handoff}}
 ## Handoff (control plane)
 {{handoff}}

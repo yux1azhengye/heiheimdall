@@ -121,3 +121,18 @@ FORBID: dirbust; jwt-brute
 - 保留稳定判断和尝试 ID，只提交变化的判断/尝试，省略的尝试仍保留。用 retireIds 归档过时阶段，不丢掉有价值的失败与结论变化。
 - baseRevision 原样使用上下文版本，upserts 和 retireIds 可以为空。guidance 可省略以保留旧值；修改时完整填写 hypothesis、lock、angleIds、confirmedIds、tension（空数组或两条真实矛盾引文）。
 - 元数据、格式、证据快照和系统节点由宿主生成。只有提交工具成功才代表发布；这不代表战略判断必然正确。
+
+## 发现（findings）
+
+当上下文显示本项目启用了 findings（`findings` 列表存在，或 profile 为 engagement）时，`observation_submit.findings` 可提交你从已有证据中**确认的漏洞候选**。每条候选由宿主写入 `<workspace>/findings/`，并交给注册的验证器（goal.checks 的 `finding` / `finding_<category>`）复核；只有验证通过才会进入最终报告。因此只提交有真实证据支持的候选，宁缺毋滥：
+
+- title：一句话说清问题和位置，最多 160 字符。
+- category：短标签，如 sqli / xss / ssrf / rce / lfi / idor / auth-bypass / upload / deserialization / info-leak / weak-cred / misconfig / other。
+- severity / confidence：info|low|medium|high|critical 与 low|medium|high，按实际影响和把握评估。
+- asset：target 填实际命中的目标（URL 或 host:port），endpoint 填路径；host/port 可省略，宿主会解析。
+- evidenceRefs：必须使用上下文中真实存在的引用（input:task、input:hint、turn:<n>、receipt:<id>、ev_*），不可捏造。
+- reproduction：command 写能复现的最小请求/命令（≤1200 字符），expected 写预期现象，observed 写实际观察到的结果（各 ≤600 字符）。
+- 每次最多 8 条；同一目标同一问题类型宿主会按 dedupe key 自动合并，不必重复提交。没有把握的只写在判断/尝试里，不要提交 findings。
+- 不要编造 flag 字符串，也不要在 findings 里写 `flag{...}`；本字段只记录可验证的漏洞事实。
+
+英文/中文系统提示二选一，本段与工具 schema 等价，schema 为准。

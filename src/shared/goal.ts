@@ -2,11 +2,19 @@ import { chownSync, existsSync, lstatSync, mkdirSync, readFileSync, renameSync, 
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
+import { FINDING_SEVERITIES, type Finding, type FindingSeverity } from "./findings.js";
 
+export type FindingsAcceptance = {
+  kind: "findings";
+  minVerified: number;
+  requireSeverity?: FindingSeverity[];
+  requiredCategories?: string[];
+};
 export type Acceptance =
   | { kind: "platform_flags"; requiredCount?: number }
   | { kind: "local_flags"; requiredCount: number; validatorId?: string }
-  | { kind: "checks"; checkIds: string[] };
+  | { kind: "checks"; checkIds: string[] }
+  | FindingsAcceptance;
 
 export type GoalCheck = { command: string; args: string[]; timeoutSec: number };
 export type GoalConfig = {
@@ -14,6 +22,7 @@ export type GoalConfig = {
   persistence: "until_satisfied" | "bounded";
   maxDurationSec: number;
   smallModel: string;
+  minVerified: number;
   checks: Record<string, GoalCheck>;
   acceptanceByCode: Record<string, Acceptance>;
 };
@@ -67,7 +76,29 @@ export function parseAcceptance(value: unknown): Acceptance {
   if (raw.kind === "checks" && Array.isArray(raw.checkIds) && raw.checkIds.length && raw.checkIds.every(id => typeof id === "string" && id.trim())) {
     return { kind: raw.kind, checkIds: [...new Set(raw.checkIds as string[])] };
   }
-  throw new Error("goal acceptance must be platform_flags, local_flags, or nonempty checks");
+  if (raw.kind === "findings") {
+    const minVerified = Number(raw.minVerified ?? 1);
+    if (!Number.isSafeInteger(minVerified) || minVerified < 1) throw new Error("goal findings minVerified must be a positive integer");
+    const requireSeverity = Array.isArray(raw.requireSeverity)
+      ? [...new Set(raw.requireSeverity.map(v => String(v ?? "").trim().toLowerCase()).filter(Boolean))]
+      : [];
+    for (const severity of requireSeverity) {
+      if (!(FINDING_SEVERITIES as readonly string[]).includes(severity)) throw new Error(`goal findings unknown severity: ${severity}`);
+    }
+    const requiredCategories = Array.isArray(raw.requiredCategories)
+      ? [...new Set(raw.requiredCategories.map(v => String(v ?? "").trim().toLowerCase()).filter(Boolean))]
+      : [];
+    for (const category of requiredCategories) {
+      if (!/^[a-z0-9][a-z0-9_-]{0,31}$/.test(category)) throw new Error(`goal findings invalid category: ${category}`);
+    }
+    return {
+      kind: "findings",
+      minVerified,
+      ...(requireSeverity.length ? { requireSeverity: requireSeverity as FindingSeverity[] } : {}),
+      ...(requiredCategories.length ? { requiredCategories } : {}),
+    };
+  }
+  throw new Error("goal acceptance must be platform_flags, local_flags, nonempty checks, or findings");
 }
 export function parseGoalConfig(value: unknown): GoalConfig {
   const raw = object(value);
@@ -92,12 +123,30 @@ export function parseGoalConfig(value: unknown): GoalConfig {
     for (const id of ids) if (!checks[id]) throw new Error(`Unknown goal check ${id} for ${code}`);
     acceptanceByCode[code] = acceptance;
   }
-  return { driver, persistence, maxDurationSec, smallModel: String(raw.small_model || ""), checks, acceptanceByCode };
+  return { driver, persistence, maxDurationSec, smallModel: String(raw.small_model || ""),
+    minVerified: Math.max(1, Number.parseInt(String(raw.min_verified ?? 1), 10) || 1), checks, acceptanceByCode };
 }
 export function pendingVerdict(spec: GoalSpec, reason = "Awaiting acceptance evidence"): GoalVerdict {
   return { taskId: spec.taskId, goalRevision: spec.revision, instanceEpoch: spec.instanceEpoch,
     state: "unsatisfied", assurance: "none", checkedAt: Date.now(), count: 0,
-    requiredCount: spec.acceptance.kind === "checks" ? spec.acceptance.checkIds.length : spec.acceptance.requiredCount ?? null, reason };
+    requiredCount: spec.acceptance.kind === "checks" ? spec.acceptance.checkIds.length
+      : spec.acceptance.kind === "findings" ? spec.acceptance.minVerified
+      : spec.acceptance.requiredCount ?? null, reason };
+}
+
+/** Count verified findings that satisfy a findings acceptance spec. */
+export function evaluateFindingsAcceptance(
+  findings: Finding[],
+  acceptance: FindingsAcceptance,
+): { count: number; requiredCount: number; satisfied: boolean } {
+  const requiredCount = acceptance.minVerified;
+  const count = findings.filter(f => {
+    if (f.status !== "verified") return false;
+    if (acceptance.requireSeverity?.length && !acceptance.requireSeverity.includes(f.severity)) return false;
+    if (acceptance.requiredCategories?.length && !acceptance.requiredCategories.includes(f.category)) return false;
+    return true;
+  }).length;
+  return { count, requiredCount, satisfied: count >= requiredCount };
 }
 export function sameGoal(spec: GoalSpec, verdict: GoalVerdict): boolean {
   return verdict.taskId === spec.taskId && verdict.goalRevision === spec.revision && verdict.instanceEpoch === spec.instanceEpoch;
